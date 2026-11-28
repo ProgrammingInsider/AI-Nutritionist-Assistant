@@ -37,10 +37,10 @@ npm run dev
 
 ## Live demo
 
-- **App:** _add your Vercel URL here_
-- **API docs:** _your Vercel URL_ + `/api/docs`
+- **App:** https://ai-nutritionist-assistant.vercel.app
+- **API docs:** https://ai-nutritionist-assistant.vercel.app/api/docs
 
-The backend runs on Render's free plan. If it has been idle, the first request can take up to a minute.
+The backend runs on Render's free plan. UptimeRobot checks it every 5 minutes so it stays awake.
 
 ## Demo login
 
