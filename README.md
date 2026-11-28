@@ -44,14 +44,15 @@ The backend runs on Render's free plan. If it has been idle, the first request c
 
 ## Demo login
 
-| Role         | Email                   | Password      | What to look at                                      |
-| ------------ | ----------------------- | ------------- | ---------------------------------------------------- |
-| Nutritionist | `dietitian@example.com` | `pass1234`    | Dashboard, patients, plans, adaptive reviews         |
-| Patient      | `sara@example.com`      | `patient1234` | 3 weeks of logs; a pending 1,750 → 1,600 kcal review |
-| Patient      | `meron@example.com`     | `patient1234` | 5 days of logs; the review defers (too little data)  |
-| Patient      | `daniel@example.com`    | `patient1234` | Peanut allergy, no plan yet: generate one live       |
+| Role         | Email                      | Password      | What to look at                                      |
+| ------------ | -------------------------- | ------------- | ---------------------------------------------------- |
+| Nutritionist | `dietitian@example.com`    | `pass1234`    | Dashboard, patients, plans, adaptive reviews         |
+| Patient      | `amanuelabera46@gmail.com` | `pass1234`    | Main patient account: plan, meal and weight logging  |
+| Patient      | `sara@example.com`         | `patient1234` | 3 weeks of logs; a pending 1,750 → 1,600 kcal review |
+| Patient      | `meron@example.com`        | `patient1234` | 5 days of logs; the review defers (too little data)  |
+| Patient      | `daniel@example.com`       | `patient1234` | Peanut allergy, no plan yet: generate one live       |
 
-All patients and their data are synthetic.
+The `@example.com` patients and their data are synthetic.
 
 ## Demo data
 

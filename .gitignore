@@ -8,3 +8,7 @@ coverage/
 .env.*
 !.env.example
 *.log
+
+# Personal notes, not part of the submission
+video-script.docx
+video-script.pdf
