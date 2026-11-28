@@ -10,17 +10,21 @@ import { DEMO_NUTRITIONIST_EMAIL } from '../auth/demo-user-seed.service'
 import { Food } from '../foods/entities/food.entity'
 import { FoodSource } from '../foods/entities/food-source.enum'
 import { FoodsService } from '../foods/foods.service'
+import { MealCompletionLog } from '../meal-logs/entities/meal-completion-log.entity'
 import { MealCompletionStatus } from '../meal-logs/entities/meal-completion-status.enum'
 import { MealLogsService } from '../meal-logs/meal-logs.service'
 import { GenerateMealPlanDto } from '../meal-plans/dto/generate-meal-plan.dto'
 import { MealPlanGenerationSource } from '../meal-plans/entities/meal-plan-generation-source.enum'
 import { MealPlanStatus } from '../meal-plans/entities/meal-plan-status.enum'
+import { MealPlan } from '../meal-plans/entities/meal-plan.entity'
 import type { GeneratedMealPlanCandidate } from '../meal-plans/gemini-meal-candidate.service'
 import { addCalendarDays, todayDate } from '../meal-plans/meal-plan-schedule'
 import { MealPlansService } from '../meal-plans/meal-plans.service'
+import { PatientProfile } from '../patients/entities/patient-profile.entity'
 import { PatientsService } from '../patients/patients.service'
 import { UserRole } from '../users/entities/user-role.enum'
 import { UsersService } from '../users/users.service'
+import { WeightEntry } from '../weight-entries/entities/weight-entry.entity'
 import { WeightEntriesService } from '../weight-entries/weight-entries.service'
 import { DEMO_FOOD_DESCRIPTION, demoFoods, demoPatients, demoWeekMenu } from './demo-data'
 
@@ -112,21 +116,72 @@ async function main() {
 
     const today = todayDate()
     for (const demo of demoPatients) {
-      if (await users.findByEmail(demo.email)) {
-        log(`${demo.displayName}: already exists, left unchanged`)
+      // Resumable: an existing patient keeps their profile and active plan; only missing records are added.
+      const existingUser = await users.findByEmail(demo.email)
+      let profile = existingUser
+        ? await dataSource
+            .getRepository(PatientProfile)
+            .findOne({ where: { user: { id: existingUser.id } }, relations: { user: true } })
+        : null
+      if (existingUser && !profile) {
+        log(`${demo.displayName}: ${demo.email} belongs to a non-patient account, skipped`)
         continue
       }
-      const profile = await patients.create(nutritionistId, {
-        email: demo.email,
-        displayName: demo.displayName,
-        password: patientPassword,
-        ...demo.assessment,
-      })
+      if (!profile) {
+        profile = await patients.create(nutritionistId, {
+          email: demo.email,
+          displayName: demo.displayName,
+          password: patientPassword,
+          ...demo.assessment,
+        })
+      }
       if (!demo.plan) {
-        log(`${demo.displayName}: created without a plan`)
+        log(`${demo.displayName}: ready (no plan by design)`)
         continue
       }
 
+      const activePlan = await dataSource
+        .getRepository(MealPlan)
+        .findOne({ where: { patientProfile: { id: profile.id }, status: MealPlanStatus.Active } })
+      const planStartDate = activePlan?.startDate ?? (await createDemoPlan(profile.id, demo.plan))
+
+      const patientUserId = profile.user.id
+      const firstLogDate = [addCalendarDays(today, -demo.plan.startedDaysAgo), planStartDate].sort().at(-1)!
+      const loggedDates = new Set(
+        (await dataSource.getRepository(MealCompletionLog).find({ where: { patientProfile: { id: profile.id } } })).map(
+          (entry) => entry.actualDate,
+        ),
+      )
+      const skipped = new Set((SKIPPED_DAYS[demo.email] ?? []).map((daysAgo) => addCalendarDays(today, -daysAgo)))
+      let addedLogs = 0
+      for (let date = firstLogDate; date < today; date = addCalendarDays(date, 1)) {
+        if (loggedDates.has(date)) continue
+        const status = skipped.has(date) ? MealCompletionStatus.Skipped : MealCompletionStatus.Completed
+        await mealLogs.upsertDayForPatient(patientUserId, date, { status })
+        addedLogs++
+      }
+      const weighedDates = new Set(
+        (await dataSource.getRepository(WeightEntry).find({ where: { patientProfile: { id: profile.id } } })).map(
+          (entry) => entry.recordedDate,
+        ),
+      )
+      let addedWeights = 0
+      for (const [daysAgo, weightKg] of WEIGHTS[demo.email] ?? []) {
+        const date = addCalendarDays(today, -daysAgo)
+        if (weighedDates.has(date) || date < planStartDate) continue
+        await weights.upsertForPatient(patientUserId, date, { weightKg })
+        addedWeights++
+      }
+      log(
+        `${demo.displayName}: active plan from ${planStartDate}, ${addedLogs} day(s) of logs and ` +
+          `${addedWeights} weight(s) added`,
+      )
+    }
+
+    async function createDemoPlan(
+      patientProfileId: string,
+      demoPlan: NonNullable<(typeof demoPatients)[number]['plan']>,
+    ) {
       const candidate: GeneratedMealPlanCandidate = {
         status: 'candidate',
         numberOfDays: demoWeekMenu.length,
@@ -142,29 +197,19 @@ async function main() {
       }
       const input = Object.assign(new GenerateMealPlanDto(), {
         numberOfDays: demoWeekMenu.length,
-        startDate: addCalendarDays(today, -demo.plan.startedDaysAgo),
+        startDate: addCalendarDays(today, -demoPlan.startedDaysAgo),
         isRecurring: true,
         effectiveUntil: addCalendarDays(today, 35),
-        ...demo.plan.targets,
+        ...demoPlan.targets,
       })
-      const plan = await plans.optimizeGeminiCandidate(profile.id, nutritionistId, candidate, input)
-      if (plan.status !== MealPlanStatus.Validated) throw new Error(`${demo.displayName}: demo plan failed validation`)
+      const plan = await plans.optimizeGeminiCandidate(patientProfileId, nutritionistId, candidate, input)
+      if (plan.status !== MealPlanStatus.Validated) throw new Error('A demo plan failed validation')
       // The menu is fixed rather than generated by Gemini; portions still come from the solver.
       plan.generationSource = MealPlanGenerationSource.Manual
       plan.notes = 'Demo plan: fixed 7-day menu with solver-calculated portions.'
       const saved = await plans.saveValidatedCandidate(plan, nutritionistId)
       await plans.approve(saved.id, nutritionistId, 'Approved by the demo seed script')
-
-      const patientUserId = profile.user.id
-      const skipped = new Set(SKIPPED_DAYS[demo.email] ?? [])
-      for (let daysAgo = demo.plan.startedDaysAgo; daysAgo >= 1; daysAgo--) {
-        const status = skipped.has(daysAgo) ? MealCompletionStatus.Skipped : MealCompletionStatus.Completed
-        await mealLogs.upsertDayForPatient(patientUserId, addCalendarDays(today, -daysAgo), { status })
-      }
-      for (const [daysAgo, weightKg] of WEIGHTS[demo.email] ?? []) {
-        await weights.upsertForPatient(patientUserId, addCalendarDays(today, -daysAgo), { weightKg })
-      }
-      log(`${demo.displayName}: active plan, ${demo.plan.startedDaysAgo} days of logs, weights recorded`)
+      return input.startDate!
     }
 
     const review = await adaptiveReview.run({ trigger: 'manual', nutritionistId })
