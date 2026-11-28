@@ -80,7 +80,7 @@ refresh-token cookie working in every browser, including Safari, without cross-s
 
 Monitoring, follow-ups, email delivery and the weekly adaptive review run as NestJS `@Cron` jobs inside the backend.
 Render's free plan sleeps after 15 minutes without traffic, which would pause those jobs, so a free
-[cron-job.org](https://cron-job.org) task calls `/api/health` every 10 minutes to keep the service awake.
+[UptimeRobot](https://uptimerobot.com) monitor calls `/api/health` every 5 minutes to keep the service awake.
 
 The SRS proposed Cloud Run with Cloud Scheduler. Cloud Run scales to zero, so in-process cron jobs would not run there.
 Moving to Render lets the same jobs run unchanged. The jobs use database locks and duplicate-prevention keys, so
