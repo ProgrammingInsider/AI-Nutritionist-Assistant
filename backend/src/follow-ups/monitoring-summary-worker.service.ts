@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import { Cron } from '@nestjs/schedule'
 import { InjectDataSource } from '@nestjs/typeorm'
 import { DataSource } from 'typeorm'
+import { MONITORING_SUMMARY_CRON } from '../config/schedule.config'
 import { monitoringDate } from '../monitoring/monitoring-config'
 import { MonitoringRecord } from './entities/monitoring-record.entity'
 import { MonitoringSummaryService } from './monitoring-summary.service'
@@ -25,7 +26,7 @@ export class MonitoringSummaryWorker {
     private readonly summaries: MonitoringSummaryService,
   ) {}
 
-  @Cron('* * * * *', { name: 'monitoring-summaries' })
+  @Cron(MONITORING_SUMMARY_CRON, { name: 'monitoring-summaries' })
   async run() {
     if (this.running) return
     this.running = true

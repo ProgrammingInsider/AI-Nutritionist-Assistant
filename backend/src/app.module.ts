@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { AuthModule } from './auth/auth.module'
 import { RequestContextInterceptor } from './common/request-context.interceptor'
 import { geminiConfig } from './config/gemini.config'
+import { SCHEDULER_ENABLED } from './config/schedule.config'
 import { usdaConfig } from './config/usda.config'
 import { dataSourceOptions } from './database/data-source'
 import { HealthController } from './health/health.controller'
@@ -29,7 +30,8 @@ const { migrations: _migrations, ...runtimeDataSourceOptions } = dataSourceOptio
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env', load: [geminiConfig, usdaConfig] }),
-    ScheduleModule.forRoot(),
+    // Off for one-off scripts (such as the demo seed) so they never run background jobs.
+    ...(SCHEDULER_ENABLED ? [ScheduleModule.forRoot()] : []),
     TypeOrmModule.forRoot({ ...runtimeDataSourceOptions, autoLoadEntities: true }),
     UsersModule,
     AuthModule,

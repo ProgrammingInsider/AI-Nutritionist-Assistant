@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import { Cron } from '@nestjs/schedule'
 import { InjectDataSource } from '@nestjs/typeorm'
 import { Brackets, DataSource } from 'typeorm'
+import { EMAIL_WORKER_CRON } from '../config/schedule.config'
 import { EmailDelivery } from '../notifications/entities/email-delivery.entity'
 import {
   EMAIL_BATCH_SIZE,
@@ -34,7 +35,7 @@ export class EmailWorkerService implements OnModuleInit {
       )
   }
 
-  @Cron('* * * * *', { name: 'email-delivery', timeZone: 'UTC' })
+  @Cron(EMAIL_WORKER_CRON, { name: 'email-delivery', timeZone: 'UTC' })
   async runScheduled() {
     return this.run()
   }

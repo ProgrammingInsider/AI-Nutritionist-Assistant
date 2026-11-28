@@ -9,6 +9,7 @@
     "start:prod": "node dist/main",
     "lint": "eslint src test",
     "test": "nest build && node --test \"test/*.test.cjs\"",
+    "seed:demo": "nest build && node dist/scripts/seed-demo.js",
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
