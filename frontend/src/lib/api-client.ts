@@ -2,7 +2,8 @@ import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
 
 import { authStore } from '../auth/auth-store'
 
-const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
+// Production builds default to /api, which Vercel forwards to the backend (see vercel.json).
+const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api')
 
 export const api = axios.create({
   baseURL: apiUrl,

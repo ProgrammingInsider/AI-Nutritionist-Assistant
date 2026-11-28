@@ -3,7 +3,8 @@ import axios from 'axios'
 import { api } from '../lib/api-client'
 import { authStore, type AuthUser } from './auth-store'
 
-const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api'
+// Production builds default to /api, which Vercel forwards to the backend (see vercel.json).
+const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api')
 
 type TokenResponse = { accessToken: string }
 
